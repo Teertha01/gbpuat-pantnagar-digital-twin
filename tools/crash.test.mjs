@@ -99,7 +99,7 @@ test("quiet without internet, for things that are not a broken screen, and on a 
   const p = phone(); await p.raw({ error: null, message: "Script error.", filename: "", lineno: 0 }); await p.raw({ error: null, message: "ResizeObserver loop completed with undelivered notifications.", filename: PAGE, lineno: 0 }); await p.error("x is not defined", 1, "chrome-extension://abc/x.js");
   for (const e of [{ name: "AbortError", message: "The play() request was interrupted" }, { message: "offline", offline: true }, { name: "TypeError", message: "Failed to fetch" }, { name: "TypeError", message: "Load failed" },
     ...["The network connection was lost.", "The Internet connection appears to be offline.", "The request timed out.", "Could not connect to the server.", "A server with the specified hostname could not be found.", "cancelled"].map((message) => ({ name: "TypeError", message }))]) await p.reject(e); assert.equal(p.sent.length, 0); await p.reject({ name: "TypeError", message: "cancelled is not a function", stack: "" }); assert.equal(p.sent.length, 1, "a real error with such a word");
-  const here = { page: "http://localhost:8080/app/" }, real = phone(here); await real.error("x is not defined", 1, here.page); assert.equal(real.sent.length, 0); const own = phone({ ...here, config: "http://localhost:9000" }); await own.error("x is not defined", 1, here.page); assert.equal(own.sent.length, 1);
+  const here = { page: "http://localhost:8080/app/" }, real = phone(here); await real.error("x is not defined", 9, here.page); assert.equal(real.sent.length, 0); const own = phone({ ...here, config: "http://localhost:9000" }); await own.error("x is not defined", 9, here.page); assert.equal(own.sent.length, 1);
   const file = phone({ page: "file:///app/index.html" }); await file.error("x is not defined"); assert.equal(file.sent.length, 0);
 });
 
@@ -122,4 +122,12 @@ test("the database: nobody reads the table, only the app without a login writes,
 test("the team's list: the newest or the most frequent first", () => {
   const w = { window: {} }; w.window = w; vm.createContext(w); vm.runInContext(read("campus/app/team.js"), w); const B = w.CampusApp, l = [{ what: "a", times: 9, last_at: "2026-12-01T00:00:00Z" }, { what: "b", times: 2, last_at: "2026-12-20T00:00:00Z" }, { what: "c", times: 9, last_at: "2026-12-10T00:00:00Z" }], o = (by) => plain(B.crashOrder(l, by)).map((x) => x.what).join("");
   assert.equal(o("new"), "bca"); assert.equal(o("often"), "cab"); B.ago = (t) => t; assert.deepEqual(["now", "5 min", "2 h", "3 d", "3 Dec"].map((t) => B.crashWhen(t)), ["a moment ago", "5 min ago", "2 h ago", "3 d ago", "3 Dec"]);
+});
+test("errors of code that an iPhone browser puts into the page are not ours", async () => {
+  const at = (line, file = "index.html") => ({ file, line }), e = (message) => ({ name: "TypeError", message });
+  for (const m of ["Can't find variable: __gCrWeb", "Can't find variable: DarkReader", "Can't find variable: __firefox__", "undefined is not an object (evaluating 'window.__firefox__.reader')", "undefined is not an object (evaluating 'window.ethereum.emit')"]) assert.ok(A.crashForeign(e(m), "", at(40, "logic.js")), m);
+  assert.ok(A.crashForeign(e("undefined is not an object (evaluating 'a.b')"), "", at(1))); assert.ok(A.crashForeign(null, "ReferenceError: Can't find variable: __gCrWeb", null));
+  for (const [x, p] of [[e("undefined is not an object (evaluating 'a.b')"), at(2)], [e("x is not defined"), at(1, "logic.js")], [e("x is not defined"), at(0, "unknown")], [e("x is not defined"), null], [e("ethereum is not defined"), at(9)]]) assert.ok(!A.crashForeign(x, "", p), x.message);
+  assert.match(read("campus/app/index.html").split("\n")[0].trim(), /^<!doctype html>$/i);
+  const p = phone(); await p.error("x is not defined", 1, PAGE); await p.error("Can't find variable: __gCrWeb", 700, PAGE); assert.equal(p.sent.length, 0); await p.error("x is not defined", 700, PAGE); assert.equal(p.sent.length, 1);
 });

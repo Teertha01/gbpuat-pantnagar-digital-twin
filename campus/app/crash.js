@@ -58,6 +58,9 @@
     return b + ", " + os;
   };
   // Not a broken screen: no internet (iPhones have their own sentences for it), a video that was stopped, a refused permission, and code that is not ours and tells us nothing.
+  // Browsers on iPhones (Chrome, Firefox, Brave) put their own code into every page; its errors name these, and look as if they stood on our first line.
+  const FOREIGN = /\b(?:__gCrWeb|__firefox__|DarkReader|window\.ethereum)\b/;
+  A.crashForeign = (e, message, at) => FOREIGN.test(str(() => e.message) || String(message || "")) || (!!at && at.file === "index.html" && at.line <= 1);   // the first line of our page holds no code
   A.crashIgnore = (e, message) => !!(e && e.offline) || /^(?:AbortError|NotAllowedError|NetworkError)$/.test(str(() => e.name)) || /^(?:Uncaught )?(?:Script error\.?$|ResizeObserver loop|(?:TypeError: )?(?:Failed to fetch|Load failed|NetworkError when|Failed to update a ServiceWorker|The network connection was lost|The Internet connection appears to be offline|The request timed out|Could not connect to the server|A server with the specified hostname could not be found|cancelled\.?$))/i.test(str(() => e.message) || String(message || ""));
 
   // --- Noticing and sending -----------------------------------------------------------------------------------------
@@ -85,7 +88,8 @@
       if (!/^http/.test(location.protocol) || navigator.onLine === false || A.crashIgnore(e, message)) return;
       if (!url) { const f = A.crashFrame(str(() => e.stack)); url = f[0]; line = f[1]; }
       if (url && url.split("/").slice(0, 3).join("/") !== location.origin) return;   // an extension of the browser, or another site's code
-      const at = A.crashPlace(url, line, location.href, FILES), words = A.crashText(e, message, own()), key = [words, at.file, at.line].join("|");
+      const at = A.crashPlace(url, line, location.href, FILES); if (A.crashForeign(e, message, url && at)) return;
+      const words = A.crashText(e, message, own()), key = [words, at.file, at.line].join("|");
       const n = Math.max(sent, count()); if (!words || seen.has(key) || n >= A_DAY) return;
       seen.add(key); sent = n + 1; note(sent);
       send({ words, file_name: at.file, line_no: at.line, screen: A.crashScreen(location.hash, A.isScreen), app_version: A.version, browser: A.crashBrowser(navigator.userAgent) }).catch(() => {});
