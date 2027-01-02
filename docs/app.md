@@ -42,7 +42,7 @@ Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (e
 - **Links and phone numbers** (`services.js`): checked on 23 December 2026. The app only opens the university's pages. It never asks for a university password or card details, and must not start to.
 - **Degrees and branches** (`who.js`): what people pick from when they register.
 - **Study guides**: [how an outline becomes a guide](../campus/app/guides/README.md). They are written with AI help, and each one says whether a teacher or student has checked it.
-- **Shops**: written down by the team after asking the owner. The app sends nothing to a shop: the student calls first, then reads out or sends the order.
+- **Shops**: written down by the team after asking the owner. Opening hours are typed as text ("8 am to 9 pm, closed on Tuesday"); the app works out "Open now" from it (`A.readHours` in `shops.js`) and says nothing when it is not sure. The form shows what it understood. The app sends nothing to a shop: the student calls first, then reads out or sends the order.
 
 ## Accounts
 
